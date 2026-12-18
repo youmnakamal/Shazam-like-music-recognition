@@ -1,74 +1,45 @@
-# Shazam-like Music Recognition
+# Shazam-like music recognition
 
-A Python program that finds **where a short audio clip comes from inside a full song**, using the Fourier transform and a sliding-window similarity search. Built as a project for the **Signals and Systems** course at the German University in Cairo (GUC).
+A project I made for my Signals and Systems course at the German University in Cairo. You give the program a short clip that was cut from a song, and it tells you where in the full song that clip comes from. It does this by comparing frequency spectra instead of raw waveforms, so most of the work is done with the Fourier transform.
 
 ## How it works
 
-1. **Load the song.** A `.wav` file is read with SciPy. Stereo audio is averaged into a single (mono) channel.
-2. **Cut a clip.** A 5-second clip is taken from the song (by default starting at second 10).
-3. **Move to the frequency domain.** The clip is transformed with the FFT, and only the magnitude of the positive frequencies is kept.
-4. **Slide a window over the song.** A window the same length as the clip moves along the song in 0.1-second steps. Each window is transformed with the FFT as well.
-5. **Compare spectra.** Each window's spectrum is compared with the clip's spectrum using **cosine similarity** (the normalised dot product).
-6. **Pick the best match.** The window with the highest score is reported as the detected position of the clip.
+The song is read from a .wav file with `scipy.io.wavfile`. If the file is stereo, the two channels are averaged into one and the samples are converted to floats.
 
-## Plots produced
+A 5 second clip is then cut out of the song, starting at second 10 by default. Both numbers are variables at the top of the script (`start_time` and `clip_duration`).
 
-- The signal in the time domain
-- The clip in the time domain
-- The clip in the frequency domain
-- Similarity score vs. time, with the actual and detected positions marked
-- The original clip next to the detected segment
+The clip is turned into a spectrum with `np.fft.fft`. I only keep the first half of the result, which is the positive frequencies, and I take the magnitude, so the phase is thrown away. Throwing the phase away makes the comparison less sensitive to small shifts in time. The frequency axis comes from `np.fft.fftfreq`.
 
-## Requirements
+After that, a window with the same length as the clip slides over the whole song in steps of 0.1 seconds. Every window gets the same treatment (FFT, positive half, magnitude), and its spectrum is compared to the clip's spectrum with cosine similarity, which is the dot product divided by the product of the two norms. A score of 1 means the two spectra have exactly the same shape. The window with the highest score is the detected position of the clip. Since the windows are 0.1 seconds apart, that is also the resolution of the answer.
 
-- Python 3
-- NumPy
-- SciPy
-- Matplotlib
+## What you get
 
-```bash
+The script prints the sampling frequency, the number of samples, the clip length, the detected position and the best similarity score. It also shows these plots:
+
+- the first 5 seconds of the song in the time domain
+- the clip in the time domain
+- the clip's magnitude spectrum
+- similarity score against time, with the real position (green) and the detected position (red) marked
+- the original clip above the detected segment
+
+## Running it
+
+You need Python 3 with numpy, scipy and matplotlib:
+
+```
 pip install numpy scipy matplotlib
 ```
 
-## How to run
-
-1. Put any `.wav` file in the same folder as the script and name it `song.wav`. The audio file is **not** included in this repository.
-2. (Optional) To use a different file name, change it in `shazam.py`:
-   ```python
-   samplingfreq, songg = wavfile.read("song.wav")
-   ```
-3. Optionally change the clip settings:
-   ```python
-   start_time = 10      # where the clip starts, in seconds
-   clip_duration = 5    # clip length, in seconds
-   ```
-4. Run:
-   ```bash
-   python shazam.py
-   ```
-
-The program prints the detected position and the best similarity score, then shows the plots.
-
-## Example output
+I did not include the audio file. Put any .wav file in the same folder, name it `song.wav` (or change the name in the `wavfile.read` line), then run:
 
 ```
-Sampling frequency: 44100 Hz
-Signal length: ... samples
-Detected position: 10.0 seconds
-Best similarity score: 1.0
+python shazam.py
 ```
 
-*(Values depend on your audio file.)*
+Each plot opens in its own window and the script waits until you close it, so close them one by one to see the next one.
 
-## Concepts used
+## Limitations
 
-- Fourier transform (FFT) and the frequency spectrum
-- Sampling frequency and the time axis
-- Windowing
-- Cosine similarity for signal matching
+The clip is cut from the same file it is searched in, so the correct window should score almost exactly 1. That shows the method works, but it is not the same as recognising a song from a recording. The program only reads .wav files.
 
-## Author
-
-**Youmna Mahmoud**
-BSc Computer Science and Engineering, German University in Cairo
-[GitHub](https://github.com/youmnakamal)
+A magnitude spectrum over a whole 5 second window tells you which frequencies are present, but not when they happen inside the window, so two different parts of a song with a similar sound can get similar scores. Real Shazam works on spectrogram peaks instead, which is a lot more robust. It is also slow on long songs, because a full FFT is computed for every window.
